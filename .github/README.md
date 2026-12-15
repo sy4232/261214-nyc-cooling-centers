@@ -2,7 +2,9 @@
 
 An interactive map for New York City. For older adults in homes without air conditioning, it shows whether walking to the nearest cooling center lowers their heat strain on a given day, and when to leave.
 
-**Open the map:** `webmap/index.html` (serve the folder over HTTP, e.g. `python -m http.server 8765 --directory webmap`, then open http://localhost:8765).
+**Open the map:** https://sy4232.github.io/261214-nyc-cooling-centers/
+
+To run it locally: `python -m http.server 8765 --directory webmap`, then open http://localhost:8765.
 
 - **This week:** the Open-Meteo forecast for today and the next seven days. Cooling centers count as open only on days that meet NYC's activation criterion (heat index ≥ 95 °F on two days in a row, or ≥ 100 °F).
 - **Past heat waves:** 2022–2026 days that met the criterion in the NYC Health daily series, with Open-Meteo (ERA5) weather.
