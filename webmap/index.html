@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooling Center: Worth the Walk?</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --panel:rgba(18,22,30,.92); --panel2:rgba(34,40,52,.94); --ink:#f2f4f8; --mute:#aab3c2;
+  --line:rgba(255,255,255,.14); --acc:#ffb347; --chip:#ffe2b0;
+}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:8px} ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.38)}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:#0b0e14;color:var(--ink);
+  font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#map{position:fixed;inset:0;background:#0b0e14}
+.leaflet-container{background:#0b0e14;font:inherit}
+.leaflet-tooltip{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:none;font-size:13px}
+.leaflet-tooltip-top:before{border-top-color:var(--panel2)}
+.leaflet-control-attribution{background:rgba(18,22,30,.7)!important;color:var(--mute)!important;font-size:10px}
+.leaflet-control-attribution a{color:var(--mute)!important}
+.leaflet-bar a{background:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.cpin{width:18px;height:18px;border-radius:50%;background:#ffe2b0;border:3px solid #0b0e14;box-shadow:0 0 0 2px #ffe2b0}
+.leaflet-tooltip.ctip{background:#ffe2b0;color:#1a1300;border-color:#ffe2b0;font-weight:600;font-size:12px;padding:2px 7px}
+.leaflet-tooltip-top.ctip:before{border-top-color:#ffe2b0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.btn:hover{border-color:rgba(255,255,255,.45)}
+.seg{display:flex;position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
+.seg button{position:relative;z-index:1;flex:1;background:none;border:0;color:var(--ink);font:inherit;font-size:14px;padding:7px 4px;border-radius:7px;cursor:pointer;transition:color .25s}
+.seg button.on{color:#1a1300;font-weight:600}
+.seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;width:0;border-radius:7px;background:var(--chip);transition:left .25s ease,width .25s ease}
+.seg.noanim .thumb{transition:none}
+
+/* one sidebar, sections stacked top to bottom (Google Maps style) */
+#side{position:fixed;top:12px;left:12px;bottom:12px;width:360px;z-index:800;display:flex;flex-direction:column;overflow:hidden}
+#scroll{overflow-y:auto;flex:1;min-height:0}
+.sec{padding:13px 16px;border-top:1px solid var(--line)}
+.sec:first-child{border-top:0}
+#ttl{font-size:19px;margin:0;font-weight:700;line-height:1.2;white-space:nowrap}
+#hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:12.5px;color:var(--mute)}
+#aboutBtn{background:none;border:0;color:var(--chip);font:inherit;font-size:12.5px;cursor:pointer;padding:0}
+#aboutBtn:hover{text-decoration:underline}
+.lab{font-size:12px;color:var(--mute);margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.switch{display:flex;align-items:center;justify-content:space-between;font-size:14px;cursor:pointer;gap:10px;margin-top:10px}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);position:relative;cursor:pointer;margin:0}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cfd5de;transition:.15s}
+.switch input:checked{background:var(--chip)} .switch input:checked::after{left:20px;background:#1a1300}
+.chips{display:flex;gap:5px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+.chips button{flex:none;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.chips button.on{background:var(--chip);color:#1a1300;border-color:var(--chip);font-weight:600}
+#evs{flex-wrap:wrap}
+#days{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}
+.day{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 2px 3px;color:var(--ink);font:inherit;cursor:pointer;text-align:center;line-height:1.2;font-size:12px}
+.day b{font-weight:600} .day .tx{color:var(--mute)} .day.on .tx{color:#5a4a20}
+.day .op{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-right:3px;vertical-align:1px}
+.day .bar{height:3px;border-radius:2px;margin:3px 6px 0;background:transparent}
+.day.on{background:var(--chip);color:#1a1300;border-color:var(--chip)} .day.on .op{background:#b36b00}
+#back{display:none;background:none;border:0;color:var(--chip);font:inherit;font-size:13.5px;cursor:pointer;padding:0;margin-bottom:8px}
+#back:hover{text-decoration:underline}
+.where{font-size:12.5px;color:var(--mute)}
+.name{font-size:20px;font-weight:700;margin-top:2px}
+.verdict{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:99px;font-weight:700;font-size:15px;color:#0b0e14}
+.why{margin-top:10px;font-size:14.5px;line-height:1.45}
+.best{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px}
+.best b{color:var(--chip)}
+.grow{display:flex;gap:8px;align-items:flex-start;margin-top:7px;font-size:13px;line-height:1.3}
+.grow i{flex:none;width:10px;height:10px;border-radius:3px;margin-top:4px}
+.grow .gname{color:#f2f4f8}.grow .gsub{color:var(--mute)}.grow .gsub b{color:var(--chip)}
+.chartlab{margin-top:14px;font-size:12.5px;color:var(--mute)}
+.small{font-size:12.5px;color:var(--mute);margin-top:10px;line-height:1.4}
+#legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;font-size:12.5px;margin-top:14px}
+#legend span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#legend i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.pop{position:fixed;display:none;z-index:900;padding:16px 36px 16px 18px;font-size:14px;color:#d5dbe6;line-height:1.55;top:12px;left:384px;width:min(500px,calc(100% - 396px));max-height:calc(100% - 24px);overflow:auto}
+.pop b{color:var(--ink)} .pop h3{margin:0 0 8px;font-size:16px;color:var(--ink)}
+.pop .x{position:absolute;right:8px;top:4px;background:none;border:0;color:var(--mute);font-size:22px;cursor:pointer}
+.pop .ctl{display:grid;grid-template-columns:180px 1fr 64px;align-items:center;gap:8px;font-size:12.5px;margin:6px 0}
+.pop .ctl input{width:100%;accent-color:var(--acc)} .pop .ctl .v{text-align:right;font-weight:600}
+#busy{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;background:var(--chip);color:#1a1300;border-radius:10px;padding:6px 14px;font-weight:600;z-index:900;font-size:13px}
+@media (max-width:760px){
+  #side{top:auto;left:0;right:0;bottom:0;width:auto;height:50vh;height:50dvh;border-radius:14px 14px 0 0}
+  .sec{padding:11px 14px}
+  .pop{left:12px;width:auto;right:12px;top:12px;max-height:40vh}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="panel" id="side"><div id="scroll">
+  <div class="sec">
+    <h1 id="ttl">Cooling center: worth the walk?</h1>
+    <div id="hdr"><span>NYC older adults without air conditioning</span><button id="aboutBtn">About</button></div>
+  </div>
+  <div class="sec">
+    <div class="lab">Day</div>
+    <div class="seg" id="mode"><button data-m="live" class="on">This week</button><button data-m="past">Past heat waves</button></div>
+    <div id="past" style="display:none"><div class="chips" id="years"></div><div class="chips" id="evs"></div></div>
+    <div id="days"></div>
+  </div>
+  <div class="sec">
+    <div class="lab">Time at the cooling center</div>
+    <div class="seg" id="stay"><button data-d="1">1 hour</button><button data-d="2">2 hours</button><button data-d="4">4 hours</button><button data-d="all">All day</button></div>
+    <label class="switch"><span>Walk on the shady side of the street</span><input type="checkbox" id="shade"></label>
+  </div>
+  <div class="sec" id="info"><button id="back">← New York City</button><div id="ibody"></div><div id="legend"></div></div>
+</div></div>
+
+<div class="panel pop" id="about"><button class="x" data-close="about">×</button>
+  <h3>About this map</h3>
+  A cooling center offers a cool room, but getting there means a walk through the heat. For an older adult, that walk can add more body heat than the cool hours take away, above all on a long, sunny route in the early afternoon.<br><br>
+  <b>This week</b> uses the forecast for today and the next seven days. <b>Past heat waves</b> lists the days since 2022 on which the city would have opened its cooling centers (NYC's activation criterion: a heat index of 95&nbsp;°F or more on two days in a row, or 100&nbsp;°F, in the NYC Health daily series).<br><br>
+  For each neighborhood and day, the map follows residents who walk to the nearest indoor cooling center and compares their body heat with staying home. It tries every time to leave from 7&nbsp;am to 5&nbsp;pm and shows the best one.
+  <b>Worth the walk</b>: the visit lowers the day's heat stress by 10% or more. <b>Small benefit</b>: by less than 10%. <b>Not worth the walk</b>: even the best time raises it. <b>Closed</b>: no heat emergency is expected, so centers stay closed, or the nearest center is not open for the whole stay. <b>No heat risk</b>: homes stay cool enough that staying in is fine.<br><br>
+  Weather is loaded each time the page opens: forecasts for this week, the ERA5 reanalysis for past heat waves. Homes follow the outdoor air with a building model; the walk adds heat from walking and from the sun on each block, with building shade for that day's sun.
+  Cooling centers open only when the city activates them in a heat emergency; the map uses their 2022 opening hours.<br><br>
+  <b>This is a research model, not advice for a particular person.</b> In a heat emergency, call 911. To find an open cooling center, call 311.<br><br>
+  Source: Yamada &amp; Ghandehari, <i>The heat cost of walking to a cooling center</i> (in review), New York University. Weather: <a href="https://open-meteo.com/" style="color:#ffe2b0">Open-Meteo.com</a> (CC&nbsp;BY&nbsp;4.0); past weather contains modified Copernicus Climate Change Service information. Heat-wave days: NYC Environment &amp; Health Data Portal. Cooling centers: NYC Emergency Management. Buildings and neighborhoods: NYC Open Data, NYC Department of City Planning. Basemap: Esri.<br><br>
+  <button class="btn" id="resBtn">Model settings for researchers</button>
+  <div id="res" style="display:none;margin-top:10px">
+    <div class="ctl" data-k="speed"><span>Walking speed</span><input type="range" min="0.4" max="1.2" step="0.05"><span class="v"></span></div>
+    <div class="ctl" data-k="tauHome"><span>Home time constant</span><input type="range" min="6" max="48" step="1"><span class="v"></span></div>
+    <div class="ctl" data-k="gSol"><span>Solar gain at noon</span><input type="range" min="0" max="14" step="0.5"><span class="v"></span></div>
+    <div class="ctl" data-k="gInt"><span>Internal gain</span><input type="range" min="0" max="4" step="0.25"><span class="v"></span></div>
+    <div class="ctl" data-k="level"><span>Resting core response</span><input type="range" min="0.5" max="1.5" step="0.05"><span class="v"></span></div>
+    <div class="ctl" data-k="walkMult"><span>Walking increment</span><input type="range" min="0.5" max="1.6" step="0.05"><span class="v"></span></div>
+    <div class="ctl" data-k="tau"><span>Resting time constant</span><input type="range" min="40" max="150" step="5"><span class="v"></span></div>
+    <div class="ctl" data-k="tauWalk"><span>Walking time constant</span><input type="range" min="15" max="45" step="5"><span class="v"></span></div>
+    <div class="ctl" data-k="thr"><span>Strain threshold</span><input type="range" min="37.0" max="38.0" step="0.1"><span class="v"></span></div>
+    <div class="ctl" data-k="centerT"><span>Center air temperature</span><input type="range" min="20" max="28" step="0.5"><span class="v"></span></div>
+    <button class="btn" id="reset" style="margin-top:6px">Reset to the paper's settings</button>
+  </div>
+</div>
+
+<div id="busy">Loading weather…</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/ccp_live_static.js"></script>
+<script src="model.js"></script>
+<script src="weather.js"></script>
+<script>
+"use strict";
+const S = window.CCP_STATIC, C = window.CCP, W = window.CCPW, P = Object.assign({}, C.DEFAULTS), NB = " ", $ = id => document.getElementById(id);
+const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], DOWL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const ampm = h => { const H = Math.floor(h + 1e-9), m = Math.round((h - H) * 60); return `${H % 12 === 0 ? 12 : H % 12}${m ? ":" + String(m).padStart(2, "0") : ""}${NB}${H < 12 ? "am" : "pm"}`; };
+const F = c => c * 9 / 5 + 32;
+const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], NOHEAT = 5;   // °C·min per resident-day at home below which there is no heat risk
+const CAT = {
+  good: { col: "#3d8bd9", txt: "Worth the walk" }, some: { col: "#a9cdee", txt: "Small benefit" },
+  bad: { col: "#f08a5d", txt: "Not worth the walk" }, closed: { col: "#5d6470", txt: "Closed" },
+  noheat: { col: "#e3e6ea", txt: "No heat risk", op: .28 }
+};
+$("legend").innerHTML = Object.values(CAT).map(c => `<span><i style="background:${c.col};opacity:${c.op ? .6 : 1}"></i>${c.txt}</span>`).join("");
+const EVENTS = S.events.filter(e => e.days[0] >= "2022"), MO3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const evLabel = e => { const a = e.days[0].split("-").map(Number), b = e.days[e.days.length - 1].split("-").map(Number);
+  return `${MO3[a[1] - 1]} ${a[2]}${e.days.length > 1 ? "–" + (b[1] !== a[1] ? MO3[b[1] - 1] + " " : "") + b[2] : ""}, ${a[0]} · heat index up to ${Math.max(...e.hi)}°F`; };
+let evIdx = 0;
+const evShort = e => { const a = e.days[0].split("-").map(Number), b = e.days[e.days.length - 1].split("-").map(Number);
+  return `${MO3[a[1] - 1]} ${a[2]}${e.days.length > 1 ? "–" + (b[1] !== a[1] ? MO3[b[1] - 1] + " " : "") + b[2] : ""}`; };
+function drawPast() {
+  const yr = EVENTS[evIdx].days[0].slice(0, 4), years = [...new Set(EVENTS.map(e => e.days[0].slice(0, 4)))];
+  $("years").innerHTML = years.map(y => `<button data-y="${y}" class="${y === yr ? "on" : ""}">${y}</button>`).join("");
+  $("evs").innerHTML = EVENTS.map((e, i) => e.days[0].slice(0, 4) === yr ? `<button data-i="${i}" class="${i === evIdx ? "on" : ""}" title="${evLabel(e)}">${evShort(e)}</button>` : "").join("");
+  $("years").querySelectorAll("button").forEach(b => b.onclick = () => { evIdx = EVENTS.findIndex(e => e.days[0].startsWith(b.dataset.y)); drawPast(); load(); });
+  $("evs").querySelectorAll("button").forEach(b => b.onclick = () => { evIdx = +b.dataset.i; drawPast(); load(); });
+}
+drawPast();
+const modeSpec = () => mode === "live" ? { kind: "live", ahead: 7, key: "live" } : (e => ({ kind: "hist", start: e.days[0], end: e.days[e.days.length - 1], key: "ev" + e.days[0] }))(EVENTS[evIdx]);
+const SPIN = 5;
+let mode = "live", M = null, RES = null, day = 0, sel = null, todayIdx = -1;
+const wxCache = {};
+
+// ---------- map ----------
+const map = L.map("map", { zoomControl: false, preferCanvas: true, zoomSnap: .25, minZoom: 9 });
+L.control.zoom({ position: "topright" }).addTo(map);
+map.attributionControl.addAttribution('Weather <a href="https://open-meteo.com/">Open-Meteo</a>');
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { attribution: "Basemap &copy; Esri", maxZoom: 16 }).addTo(map);
+map.createPane("ref"); map.getPane("ref").style.zIndex = 450; map.getPane("ref").style.pointerEvents = "none";
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { pane: "ref", maxZoom: 16, opacity: .7 }).addTo(map);
+const cell = k => RES && RES.nta[k] ? RES.nta[k].days[day] : null;
+const ntaLayer = L.geoJSON(S.nta, {
+  style: () => ({ weight: .4, color: "#0b0e14", fillOpacity: .85, fillColor: "#2a2f38" }),
+  onEachFeature: (f, lyr) => {
+    lyr.on("click", () => select(f.properties.nta));
+    lyr.on("mouseover", () => { lyr.setStyle({ weight: 2, color: "#fff" }); lyr.bringToFront(); });
+    lyr.on("mouseout", () => styleOne(lyr));
+    lyr.bindTooltip(() => { const c = cell(f.properties.nta); return `<b>${f.properties.name}</b><br>${c ? CAT[c.cat].txt + leaveTxt(c) : "No homes here"}`; }, { sticky: true, direction: "top", offset: [0, -10] });
+  }
+}).addTo(map);
+const layerOf = {}; ntaLayer.eachLayer(l => layerOf[l.feature.properties.nta] = l);
+const mobile = () => innerWidth <= 760;
+const padTL = () => mobile() ? [10, 10] : [$("side").offsetWidth + 30, 20];
+const padBR = () => mobile() ? [10, $("side").offsetHeight + 10] : [50, 20];
+addEventListener("resize", () => { clearTimeout(window._rf); window._rf = setTimeout(fitCity, 200); });
+function fitCity() { map.invalidateSize(); map.fitBounds(ntaLayer.getBounds(), { paddingTopLeft: padTL(), paddingBottomRight: padBR() }); }
+fitCity(); addEventListener("load", fitCity);
+map.createPane("ctr"); map.getPane("ctr").style.zIndex = 430; map.getPane("ctr").style.pointerEvents = "none";   // dots must not block clicks on neighborhoods
+const ctrRenderer = L.canvas({ pane: "ctr" });
+const allCtr = S.centres.map(c => L.circleMarker([c.lat, c.lon], { renderer: ctrRenderer, interactive: false, radius: 2.5, weight: 1, color: "#0b0e14", fillColor: "#ffe2b0", fillOpacity: .9 }));
+L.layerGroup(allCtr).addTo(map);
+const ctrSize = () => { const z = map.getZoom(), r = z < 10.5 ? 1.5 : z < 12 ? 2.5 : 4; allCtr.forEach(m => m.setRadius(r).setStyle({ weight: z < 10.5 ? .5 : 1 })); };
+map.on("zoomend", ctrSize); map.whenReady(ctrSize);
+const routes = L.layerGroup().addTo(map);
+function styleOne(l) {
+  const k = l.feature.properties.nta, c = cell(k), cat = c && CAT[c.cat];
+  l.setStyle({ fillColor: cat ? cat.col : "#2a2f38", fillOpacity: cat ? (cat.op || .85) : .45, weight: k === sel ? 3 : .4, color: k === sel ? "#fff" : "#0b0e14" });
+  if (k === sel) l.bringToFront();
+}
+const restyle = () => ntaLayer.eachLayer(styleOne);
+
+// neighborhood search
+const hasHomes = new Set(S.routes.nta);
+const places = S.nta.features.map(f => f.properties).filter(p => hasHomes.has(p.nta)).sort((a, b) => a.name.localeCompare(b.name));
+
+
+// ---------- model ----------
+async function load() {
+  busy("Loading weather…");
+  try {
+    const md = modeSpec();
+    if (!wxCache[md.key]) wxCache[md.key] = await W.fetchWeather(md, SPIN);
+    await new Promise(r => setTimeout(r, 20));
+    const nDays = md.kind === "live" ? 1 + md.ahead : Math.round((Date.parse(md.end) - Date.parse(md.start)) / 864e5) + 1;
+    M = W.build(S, wxCache[md.key], SPIN, nDays);
+    if (md.kind === "hist") M.act = M.act.map(() => true);          // listed days are activation days
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    todayIdx = md.kind === "live" ? M.days.indexOf(today) : -1;
+    compute();
+    day = todayIdx >= 0 && RES.cityRisk[todayIdx] >= .01 ? todayIdx : RES.cityRisk[RES.hottest] >= .01 ? RES.hottest : Math.max(0, todayIdx);
+    drawDays(); restyle(); info();
+  } catch (err) {
+    console.error(err);
+    $("ibody").innerHTML = `<div class="why">The weather service did not answer (${err.message}). Check the internet connection and reload the page.</div>`;
+  }
+  busy(null);
+}
+function compute() {
+  const nd = M.H / 24, R = M.R, tin = C.indoor(M, P), all = P.plan === "allday", hs = all ? [null] : HOURS;
+  const stay = new Float64Array(R * nd), go = hs.map(() => new Float64Array(R * nd)), opened = hs.map(() => new Uint8Array(R * nd));
+  const tmp = new Float64Array(nd);
+  for (let r = 0; r < R; r++) {
+    const e = C.equilibria(M, P, tin, r);
+    C.simulateDays(M, P, tin, r, [], e, tmp); stay.set(tmp, r * nd);
+    hs.forEach((h, i) => {
+      const q = all ? P : Object.assign({}, P, { start: h }), vis = C.visits(M, q, r);
+      C.simulateDays(M, q, tin, r, vis, e, tmp); go[i].set(tmp, r * nd);
+      for (const v of vis) opened[i][r * nd + Math.floor(v[1] / 288)] = 1;
+    });
+  }
+  // residents of a neighborhood walk to different centers (the nearest to each home); each group
+  // leaves at the hour that is best for its own center, so opening hours apply per center
+  const verdict = sh => sh >= 10 ? "good" : sh >= .5 ? "some" : "bad";        // a gain that rounds to 0% is not worth the walk
+  const by = {}; for (let r = 0; r < R; r++) (by[M.nta[r]] = by[M.nta[r]] || []).push(r);
+  const nta = {}, cityRisk = new Float64Array(nd); let wTot = 0;
+  for (const k in by) {
+    const rs = by[k]; let w = 0; for (const r of rs) w += M.pop[r]; wTot += w;
+    const grp = {}; for (const r of rs) (grp[M.dest[r]] = grp[M.dest[r]] || []).push(r);
+    const days = [];
+    for (let d = 0; d < nd; d++) {
+      let s1 = 0, gTot = 0; for (const r of rs) s1 += M.pop[r] * stay[r * nd + d];
+      const groups = [];
+      for (const j in grp) {
+        const gr = grp[j]; let gp = 0, gs = 0; for (const r of gr) { gp += M.pop[r]; gs += M.pop[r] * stay[r * nd + d]; }
+        let bi = -1, bg = 0;
+        hs.forEach((h, i) => {
+          let g = 0, op = false;
+          for (const r of gr) { g += M.pop[r] * (stay[r * nd + d] - go[i][r * nd + d]); if (opened[i][r * nd + d]) op = true; }
+          if (op && (bi < 0 || g > bg + 1e-9)) { bi = i; bg = g; }
+        });
+        if (bi >= 0) gTot += bg;
+        const sh = gs > 0 ? 100 * bg / gs : (bg < 0 ? -100 : 0);
+        groups.push({ j: +j, pop: gp, best: bi >= 0 ? hs[bi] : null, open: bi >= 0, share: sh,
+          cat: !M.act[d] || bi < 0 ? "closed" : verdict(sh) });
+      }
+      groups.sort((a, b) => b.pop - a.pop);
+      const anyOpen = groups.some(g => g.open), share = s1 > 0 ? 100 * gTot / s1 : (gTot < 0 ? -100 : 0);
+      const stayPer = s1 / w;
+      const cat = stayPer < NOHEAT ? "noheat" : !M.act[d] || !anyOpen ? "closed" : verdict(share);
+      if (cat !== "noheat") cityRisk[d] += w;
+      days.push({ cat, share: anyOpen ? share : NaN, stayPer, groups });
+    }
+    nta[k] = { routes: rs, pop: w, days };
+  }
+  let hottest = 0; for (let d = 0; d < nd; d++) if (cityRisk[d] > cityRisk[hottest] || (cityRisk[d] === cityRisk[hottest] && M.tmax[d] > M.tmax[hottest])) hottest = d;
+  RES = { tin, nta, cityRisk: Array.from(cityRisk, x => x / wTot), hottest };
+}
+
+// ---------- day strip ----------
+function drawDays() {
+  let h = "";
+  M.days.forEach((ds, d) => {
+    const [, mo, da] = ds.split("-").map(Number), risk = RES.cityRisk[d];
+    const col = risk >= .5 ? "#f08a5d" : risk >= .01 ? "#ffb347" : "transparent";
+    h += `<button class="day ${d === day ? "on" : ""}" data-d="${d}" title="High ${Math.round(F(M.tmax[d]))}°F, heat index ${Math.round(M.hiMax[d])}°F · ${Math.round(risk * 100)}% of residents at heat risk at home${M.act[d] ? " · cooling centers open" : ""}">
+      <div>${mode === "live" && M.act[d] ? `<i class="op"></i>` : ""}<b>${d === todayIdx ? "Today" : DOW[M.dow0[d]]}</b> <span class="tx">${mo}/${da}</span></div><div>${Math.round(F(M.tmax[d]))}°F</div><div class="bar" style="background:${col}"></div></button>`;
+  });
+  $("days").innerHTML = h;
+  $("days").querySelectorAll(".day").forEach(b => b.onclick = () => { day = +b.dataset.d; drawDays(); restyle(); info(); });
+}
+
+// ---------- info card ----------
+function select(k) { sel = k; restyle(); info(); $("info").scrollIntoView({ block: "start", behavior: "smooth" }); }
+$("back").onclick = () => { sel = null; restyle(); info(); $("scroll").scrollTo({ top: 0, behavior: "smooth" }); };
+const hrs = d => `${d}${NB}hour${d > 1 ? "s" : ""}`;
+function dayText(d) { const [, mo, da] = M.days[d].split("-").map(Number); return `${DOWL[M.dow0[d]]}, ${MON[mo - 1]} ${da}${mode === "past" ? ", " + M.days[d].slice(0, 4) : ""}`; }
+// leave time(s) for the map tooltip: one time, or "depends on the center"
+function leaveTxt(c) {
+  if (P.plan === "allday" || (c.cat !== "good" && c.cat !== "some")) return "";
+  const t = [...new Set(c.groups.filter(g => g.cat === "good" || g.cat === "some").map(g => g.best))];
+  return t.length === 1 ? `, leave at ${ampm(t[0])}` : `, best time depends on the center`;
+}
+function info() {
+  if (!RES) return;
+  const body = $("ibody"); routes.clearLayers();
+  const stayTxt = P.plan === "allday" ? "staying all day" : `${hrs(P.dwell)} at the center`;
+  const hi = `high ${Math.round(F(M.tmax[day]))}°F`;
+  if (!sel) {
+    $("back").style.display = "none"; $("legend").style.display = "grid";
+    let w = 0; const cnt = { good: 0, some: 0, bad: 0, closed: 0, noheat: 0 };
+    for (const k in RES.nta) { const n = RES.nta[k]; cnt[n.days[day].cat] += n.pop; w += n.pop; }
+    const pct = x => `${Math.round(100 * x / w)}%`, b = (c, t) => `<b style="color:${CAT[c].col}">${t}</b>`;
+    const risk = w - cnt.noheat;
+    let txt;
+    if (risk / w < .01) txt = `No heat risk in New York City homes on this day (${hi}). Staying home is fine.` +
+      (mode === "live" && RES.cityRisk.every(x => x < .01) ? `<br><br>No hot days in the next week. To see the map at work, pick one of the <b>past heat waves</b>.` : "");
+    else txt = `${pct(risk)} of residents face heat stress at home (${hi}). At the best time to leave, the trip is ${b("good", "worth the walk")} for ${pct(cnt.good)} and gives a ${b("some", "small benefit")} for ${pct(cnt.some)}. For ${b("bad", pct(cnt.bad))}, the walk adds more heat than the cool room removes.` +
+      (!M.act[day] ? ` No heat emergency is expected, so cooling centers stay closed.` : cnt.closed ? ` For ${pct(cnt.closed)}, the nearest center is closed.` : "");
+    body.innerHTML = `<div class="where">New York City · ${dayText(day)} · ${stayTxt}</div><div class="why" style="margin-top:6px">${txt}</div>
+      <div class="small">Pick a day above, then click your neighborhood on the map.</div>`;
+    return;
+  }
+  $("back").style.display = "block"; $("legend").style.display = "none";
+  const f = S.nta.features.find(x => x.properties.nta === sel).properties, n = RES.nta[sel];
+  if (!n) { body.innerHTML = `<div class="where">${f.boro}</div><div class="name">${f.name}</div><div class="why">No homes here (park, airport or cemetery).</div>`; return; }
+  // typical resident: the largest group that gains from the trip (else the largest group), at its
+  // center's best time; median walk among that group's routes whose visit fits on this day
+  const c = n.days[day], G = c.groups;
+  const g0 = G.find(g => g.cat === "good" || g.cat === "some") || G.find(g => g.open) || G[0];
+  const q = P.plan === "allday" ? P : Object.assign({}, P, { start: g0.best != null ? g0.best : 13 });
+  const gr = n.routes.filter(x => M.dest[x] === g0.j), goes = gr.filter(x => C.visits(M, q, x).some(v => Math.floor(v[1] / 288) === day));
+  const pool = (goes.length ? goes : gr).slice().sort((a, b) => M.net_m[a] - M.net_m[b]), r = pool[(pool.length - 1) >> 1], ctr = S.centres[M.dest[r]];
+  for (const g of G) { const cc = S.centres[g.j];
+    L.marker([cc.lat, cc.lon], { icon: L.divIcon({ className: "", html: `<div class="cpin"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 })
+      .bindTooltip(`<b>${cc.name}</b><br>${cc.addr}<br>nearest center for ${Math.round(100 * g.pop / n.pop)}% of residents here`, { direction: "top", offset: [0, -10] }).addTo(routes); }
+  const walk = Math.round(M.net_m[r] / P.speed / 60), sunny = P.sun > 0 ? " in the sun" : "";
+  const tHome = []; for (let h = 0; h < 24; h++) tHome.push(RES.tin[M.home[r] * M.H + day * 24 + h]);
+  const homeMax = Math.round(F(Math.max(...tHome)));
+  let why = {
+    noheat: `Homes here reach about ${homeMax}°F on this day. Staying home is fine.`,
+    good: `Homes here reach about ${homeMax}°F. ${/^(8|11$|18$)/.test(walk) ? "An" : "A"} ${walk}-minute walk each way is a fair price for the time in a cool room.`,
+    some: `Homes here reach about ${homeMax}°F. The cool room helps, but the ${walk}-minute walk each way${sunny} takes back much of the gain.`,
+    bad: `Homes here reach about ${homeMax}°F, but the ${walk}-minute walk each way${sunny} adds more body heat than the cool room removes, whenever you leave.`,
+    closed: !M.act[day] ? `Homes here reach about ${homeMax}°F. Cooling centers open only in a heat emergency, and none is expected on this day.`
+      : `Homes here reach about ${homeMax}°F, but no nearby center is open for the whole stay on ${DOWL[M.dow0[day]]}s.`
+  }[c.cat];
+  // mixed neighborhoods: say how many residents gain, and how many do not, at their own center's best time
+  const gain = Math.round(100 * G.filter(g => g.cat === "good" || g.cat === "some").reduce((t, g) => t + g.pop, 0) / n.pop);
+  if (c.cat === "bad" && gain > 0) why = `Homes here reach about ${homeMax}°F. On average the walk adds more body heat than the cool room removes, but ${gain}% of residents gain if they leave at the times below.`;
+  else if ((c.cat === "good" || c.cat === "some") && gain < 100) why += ` For ${100 - gain}% of residents, the trip does not pay off (see below).`;
+  // one row per destination center: share of residents, best time to leave, verdict
+  const gRow = g => { const cc = S.centres[g.j], pc = Math.round(100 * g.pop / n.pop);
+    const what = g.cat === "closed" ? "not open for this stay" : g.cat === "bad" ? "the walk costs more than it gains"
+      : P.plan === "allday" ? "stay from opening to closing" : `leave at <b>${ampm(g.best)}</b>`;
+    return `<div class="grow"><i style="background:${CAT[g.cat].col}"></i><div><div class="gname">${cc.name}</div>
+      <div class="gsub">${pc}% of residents · ${what}</div></div></div>`; };
+  const showG = c.cat !== "noheat" && M.act[day];
+  const tip = showG ? `<div class="chartlab">Nearest center and best time to leave</div>${G.slice(0, 5).map(gRow).join("")}${G.length > 5 ? `<div class="small">and ${G.length - 5} more centers</div>` : ""}`
+    : c.cat === "bad" && P.sun > 0 ? `<div class="best">Try the shady side of the street, or a shorter stay.</div>` : "";
+  // charts for every day: body temperature (visit at the best time, else 1 pm, if the center is open
+  // for it; otherwise staying home only) and the day's outdoor and home air
+  const e = C.equilibria(M, q, RES.tin, r);
+  const open = M.act[day] && g0.open;
+  const vis = open ? C.visits(M, q, r) : [], trS = [], trG = [];
+  C.simulate(M, q, RES.tin, r, [], trS, e); C.simulate(M, q, RES.tin, r, vis, trG, e);
+  const lo = day * 288, visD = vis.filter(v => v[0] < lo + 288 && v[3] > lo).map(v => v.map(x => x - lo));
+  const tOut = []; for (let h = 0; h < 24; h++) tOut.push(M.ta[r * M.H + day * 24 + h]);
+  let chartHtml = `<div class="chartlab">Body temperature of a resident${visD.length ? ` who walks to ${ctr.name} at ${ampm(visD[0][0] / 12)}` : " who stays home"}</div>${chart(trS.slice(lo, lo + 289), visD.length ? trG.slice(lo, lo + 289) : null, visD)}`;
+  chartHtml += `<div class="chartlab">Air temperature</div>${airChart(tOut, tHome)}`;
+
+  body.innerHTML = `<div class="where">${f.boro} · ${dayText(day)} · ${stayTxt}</div><div class="name">${f.name}</div>
+    <div class="verdict" style="background:${CAT[c.cat].col};${c.cat === "closed" ? "color:#f2f4f8" : ""}">${CAT[c.cat].txt}</div>
+    <div class="why">${why}</div>${tip}${chartHtml}`;
+}
+function chart(sS, sG, visD) {
+  sS = sS.map(F); sG = sG ? sG.map(F) : null;
+  const W0 = 312, H = 128, L0 = 40, R0 = 6, T0 = 18, B0 = 18, n = 288;
+  const all = sS.concat(sG || []); const ymin = Math.floor(Math.min(...all) * 2) / 2, ymax = Math.ceil(Math.max(...all) * 2) / 2 + .25;
+  const x = k => L0 + (W0 - L0 - R0) * k / n, y = v => T0 + (H - T0 - B0) * (1 - (v - ymin) / (ymax - ymin));
+  const path = s => s.map((v, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  let g = "", ax = "";
+  for (const v of visD) { const a = Math.max(0, v[0]), b = Math.min(n, v[3]); g += `<rect x="${x(a)}" y="${T0}" width="${x(b) - x(a)}" height="${H - T0 - B0}" fill="#3d8bd9" opacity=".22"/>`; }
+  const st = ymax - ymin > 2.5 ? 1 : .5;
+  for (let v = Math.ceil(ymin / st) * st; v <= ymax; v += st) ax += `<line x1="${L0}" x2="${W0 - R0}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L0 - 4}" y="${y(v) + 3.5}" font-size="10.5" text-anchor="end" fill="#aab3c2">${v.toFixed(st < 1 ? 1 : 0)}°F</text>`;
+  for (const h of [6, 12, 18]) ax += `<text x="${x(h * 12)}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="#aab3c2">${ampm(h)}</text>`;
+  return `<svg width="${W0}" height="${H}" style="display:block;margin-top:4px">${ax}${g}
+    <path d="${path(sS)}" fill="none" stroke="#f08a5d" stroke-width="2.2"/>
+    ${sG ? `<path d="${path(sG)}" fill="none" stroke="#a9cdee" stroke-width="2.2"/>` : ""}
+    <text x="${L0}" y="11" font-size="11" font-weight="600" fill="#f08a5d">Stays home</text>
+    ${sG ? `<text x="${L0 + 76}" y="11" font-size="11" font-weight="600" fill="#a9cdee">Goes to the center</text>` : ""}</svg>`;
+}
+function airChart(out, home) {
+  out = out.map(F); home = home.map(F);
+  const W0 = 312, H = 112, L0 = 40, R0 = 6, T0 = 18, B0 = 18, n = 23;
+  const all = out.concat(home); let ymin = Math.floor(Math.min(...all) / 5) * 5, ymax = Math.ceil(Math.max(...all) / 5) * 5; if (ymax - ymin < 10) ymax = ymin + 10;
+  const x = k => L0 + (W0 - L0 - R0) * k / n, y = v => T0 + (H - T0 - B0) * (1 - (v - ymin) / (ymax - ymin));
+  const path = s => s.map((v, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const st = ymax - ymin > 20 ? 10 : 5; let ax = "";
+  for (let v = ymin; v <= ymax; v += st) ax += `<line x1="${L0}" x2="${W0 - R0}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L0 - 4}" y="${y(v) + 3.5}" font-size="10.5" text-anchor="end" fill="#aab3c2">${v}°F</text>`;
+  for (const h of [6, 12, 18]) ax += `<text x="${x(h)}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="#aab3c2">${ampm(h)}</text>`;
+  return `<svg width="${W0}" height="${H}" style="display:block;margin-top:4px">${ax}
+    <path d="${path(out)}" fill="none" stroke="#aab3c2" stroke-width="2" stroke-dasharray="5 3"/>
+    <path d="${path(home)}" fill="none" stroke="#f08a5d" stroke-width="2.2"/>
+    <text x="${L0}" y="11" font-size="11" font-weight="600" fill="#f08a5d">Home</text>
+    <text x="${L0 + 44}" y="11" font-size="11" font-weight="600" fill="#aab3c2">Outdoors</text></svg>`;
+}
+
+// ---------- controls ----------
+const FMT = { speed: v => `${(+v).toFixed(2)}${NB}m/s`, tauHome: v => `${v}${NB}h`, gSol: v => `+${v}${NB}K`, gInt: v => `+${v}${NB}K`, level: v => `×${(+v).toFixed(2)}`,
+  walkMult: v => `×${(+v).toFixed(2)}`, tau: v => `${v}${NB}min`, tauWalk: v => `${v}${NB}min`, thr: v => `${(+v).toFixed(1)}${NB}°C`, centerT: v => `${v}${NB}°C` };
+function sync() {
+  const all = P.plan === "allday";
+  document.querySelectorAll("#stay button").forEach(b => b.classList.toggle("on", all ? b.dataset.d === "all" : +b.dataset.d === P.dwell));
+  document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === mode));
+  $("past").style.display = mode === "past" ? "block" : "none";
+  $("shade").checked = P.sun === 0;
+  document.querySelectorAll(".ctl").forEach(el => { const k = el.dataset.k; el.querySelector("input").value = P[k]; el.querySelector(".v").textContent = FMT[k](P[k]); });
+  moveThumbs();
+}
+// sliding yellow thumb behind the selected button of each segmented switch
+document.querySelectorAll(".seg").forEach(g => { const t = document.createElement("span"); t.className = "thumb"; g.prepend(t); g.classList.add("noanim"); });
+function moveThumbs() {
+  document.querySelectorAll(".seg").forEach(g => {
+    const on = g.querySelector("button.on"), t = g.querySelector(".thumb");
+    if (on && on.offsetWidth) { t.style.left = on.offsetLeft + "px"; t.style.width = on.offsetWidth + "px"; requestAnimationFrame(() => g.classList.remove("noanim")); }
+  });
+}
+addEventListener("resize", () => document.querySelectorAll(".seg").forEach(g => { g.classList.add("noanim"); moveThumbs(); }));
+function busy(t) { $("busy").style.display = t ? "block" : "none"; if (t) $("busy").textContent = t; }
+let timer = null;
+function recompute() { busy("Updating…"); clearTimeout(timer); timer = setTimeout(() => { compute(); drawDays(); restyle(); info(); busy(null); }, 30); }
+document.querySelectorAll("#stay button").forEach(b => b.onclick = () => {
+  if (b.dataset.d === "all") P.plan = "allday"; else { P.plan = "single"; P.dwell = +b.dataset.d; }
+  sync(); if (M) recompute();
+});
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { if (mode === b.dataset.m) return; mode = b.dataset.m; sync(); load(); });
+
+$("shade").onchange = e => { P.sun = e.target.checked ? 0 : 1; sync(); if (M) recompute(); };
+document.querySelectorAll(".ctl").forEach(el => { const inp = el.querySelector("input"); inp.addEventListener("input", () => { P[el.dataset.k] = +inp.value; sync(); if (M) recompute(); }); });
+$("reset").onclick = () => { Object.assign(P, C.DEFAULTS); sync(); if (M) recompute(); };
+$("aboutBtn").onclick = () => { const a = $("about"); a.style.display = a.style.display === "block" ? "none" : "block"; };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $(b.dataset.close).style.display = "none");
+$("resBtn").onclick = () => { const r = $("res"); r.style.display = r.style.display === "block" ? "none" : "block"; };
+sync(); load();
+</script>
+</body>
+</html>

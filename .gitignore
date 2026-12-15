@@ -1,0 +1,20 @@
+# Public repository for the live cooling-center map only.
+# Everything is ignored except the files listed below. Never add webmap/old/ or
+# webmap/data/ccp_webmap_data.js: they hold NYS Mesonet-derived data, which may not be redistributed.
+/*
+!/.gitignore
+!/.github/
+!/webmap/
+/webmap/*
+!/webmap/index.html
+!/webmap/model.js
+!/webmap/weather.js
+!/webmap/test_live.js
+!/webmap/data/
+/webmap/data/*
+!/webmap/data/ccp_live_static.js
+!/01_python/
+/01_python/*
+!/01_python/config.py
+!/01_python/cc121_route_horizon.py
+!/01_python/cc122_webmap_live_data.py
